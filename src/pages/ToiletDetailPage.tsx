@@ -3,7 +3,7 @@ import { CopyButton } from "../components/CopyButton";
 import { ShareSheet } from "../components/ShareSheet";
 import { LANDSCAPE_SPLIT } from "../lib/layout";
 import { toiletShareUrl } from "../lib/share";
-import { Alert, Box, Button, CircularProgress, IconButton, Link, Stack, Typography, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, IconButton, Link, Stack, Typography, useMediaQuery } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import IosShareIcon from "@mui/icons-material/IosShare";
 import PhoneIcon from "@mui/icons-material/Phone";
@@ -23,7 +23,9 @@ import { tileStateOf } from "../design/statusTile";
 import { formatDistance } from "../i18n";
 import { ChangeRequestKind } from "../lib/enums";
 import { toiletKindLabel } from "../lib/facilityChips";
-import { friendlyError } from "../lib/friendlyError";
+import { friendlyError, httpStatusOf } from "../lib/friendlyError";
+import { PageLoadingPlate } from "../components/LoadingPlate";
+import { isHolidayKst } from "../lib/toiletIndex";
 import { KakaoDirectionsButton } from "../components/KakaoDirections";
 import { statusOf, todayKst } from "../lib/openStatus";
 import { walkGuidePath } from "../lib/walkGuide";
@@ -62,17 +64,19 @@ export function ToiletDetailPage() {
     const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/"));
 
     if (query.isLoading) {
-        return (
-            <Stack direction="row" spacing={1} alignItems="center" role="status">
-                <CircularProgress size={18} color="inherit" />
-                <span>{t("common.loading")}</span>
-            </Stack>
-        );
+        return <PageLoadingPlate label={t("common.loading")} />;
     }
     if (query.isError || !query.data) {
+        // 없는 화장실(404, 숫자가 아닌 주소)만 "찾지 못했어요". 서버 오류, 요청 제한, 깨진 응답, 끊긴 연결은 다시 해 볼 수 있는 일이다
+        const missing = !query.isError || httpStatusOf(query.error) === 404;
         return (
             <Stack spacing={2}>
-                <Alert severity="error">{query.isError ? friendlyError(query.error, t("detail.notFound")) : t("detail.notFound")}</Alert>
+                <Alert severity="error">{missing ? t("detail.notFound") : friendlyError(query.error, t("home.loadFailed"))}</Alert>
+                {!missing && (
+                    <Button variant="contained" onClick={() => void query.refetch()} disabled={query.isFetching}>
+                        {t("common.retry")}
+                    </Button>
+                )}
                 <Button variant="outlined" onClick={goBack}>{t("detail.back")}</Button>
             </Stack>
         );
@@ -309,7 +313,10 @@ function dayText(t: TFunction, toilet: ToiletDetail, day: ScheduleDay, cell = fa
 
 function HoursSection({ toilet }: { toilet: ToiletDetail }) {
     const { t } = useTranslation();
-    const today = todayKst();
+    // 오늘이 공휴일이고 공휴일 규칙이 있으면 개방 판정은 그 규칙을 쓴다 (OpenStatusEvaluator): 강조하는 칸도 공휴일 칸
+    const holiday = useQuery({ queryKey: ["holiday-today"], queryFn: () => isHolidayKst(), staleTime: 10 * 60_000, retry: false });
+    const hasHolidayRule = (toilet.schedules ?? []).some((s) => s.day === "Holiday");
+    const today: ScheduleDay = holiday.data && hasHolidayRule ? "Holiday" : todayKst();
     const raw = [toilet.openHours, toilet.openHoursDetail].filter(Boolean).join(", ");
     const texts = Object.fromEntries(DAYS.map((d) => [d, dayText(t, toilet, d)])) as Record<ScheduleDay, ReturnType<typeof dayText>>;
     const cellTexts = Object.fromEntries(DAYS.map((d) => [d, dayText(t, toilet, d, true)])) as Record<ScheduleDay, ReturnType<typeof dayText>>;

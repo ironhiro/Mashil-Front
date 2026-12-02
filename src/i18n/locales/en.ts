@@ -169,6 +169,9 @@ export const en: Messages = {
         destPin: "Restroom",
         minutes_one: "~{{count}} min",
         minutes_other: "~{{count}} min",
+        hours_one: "~{{count}} hr",
+        hours_other: "~{{count}} hr",
+        hoursMinutes: "~{{hours}} hr {{minutes}} min",
         minutesUnit: "on foot (estimate)",
         minutesRouteUnit: "on foot (by route)",
         routeUnit: "left to walk",
@@ -353,6 +356,7 @@ export const en: Messages = {
         total_other: "{{count}} places",
         filtered: "Matching your filters ({{total}} in total)",
         empty: "No restrooms match your filters.",
+        emptyNearby: "No restrooms are listed around here. Widen the search radius in the filter, or move the map and search again.",
         stateHead: "Status",
     },
     openStatus: {

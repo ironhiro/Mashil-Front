@@ -60,9 +60,8 @@ function evaluateCore(status: ScheduleStatusCode, schedules: ScheduleTuple[], no
     const today = kstDay(todayMs);
 
     const todayRules = rulesFor(schedules, today, isHoliday);
-    if (!todayRules) return { kind: "Unknown", closesAt: null, nextOpen: null }; // 오늘 요일 정보 없음 (부분 스케줄)
 
-    for (const [, open, close, closed] of todayRules) {
+    for (const [, open, close, closed] of todayRules ?? []) {
         if (closed || open == null || close == null) continue;
         if (close > open && minute >= open && minute < close) return { kind: "Open", closesAt: close, nextOpen: null };
         if (close <= open && minute >= open) return { kind: "Open", closesAt: close, nextOpen: null }; // 자정 넘김, 오늘 저녁 구간
@@ -73,6 +72,10 @@ function evaluateCore(status: ScheduleStatusCode, schedules: ScheduleTuple[], no
         if (closed || open == null || close == null) continue;
         if (close <= open && minute < close) return { kind: "Open", closesAt: close, nextOpen: null };
     }
+
+    // 오늘 요일 정보 없음 (부분 스케줄). 어제의 자정 넘김 구간을 본 뒤에 판단한다:
+    // 금·토만 22:00~02:00 인 곳은 일요일 01:00 에 열려 있다
+    if (!todayRules) return { kind: "Unknown", closesAt: null, nextOpen: null };
 
     // 다음 개방 (오늘 포함 7일 뒤까지)
     for (let d = 0; d <= 7; d++) {

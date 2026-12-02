@@ -169,6 +169,9 @@ export const zhHans: Messages = {
         destPin: "卫生间",
         minutes_one: "约 {{count}} 分钟",
         minutes_other: "约 {{count}} 分钟",
+        hours_one: "约 {{count}} 小时",
+        hours_other: "约 {{count}} 小时",
+        hoursMinutes: "约 {{hours}} 小时 {{minutes}} 分钟",
         minutesUnit: "步行（估算）",
         minutesRouteUnit: "步行（按路线）",
         routeUnit: "剩余路程",
@@ -353,6 +356,7 @@ export const zhHans: Messages = {
         total_other: "共 {{count}} 处",
         filtered: "符合所选条件的地点（共 {{total}} 处）",
         empty: "没有符合条件的卫生间。",
+        emptyNearby: "这附近没有登记的卫生间。请在筛选中扩大搜索范围，或移动地图后重新搜索。",
         stateHead: "状态",
     },
     openStatus: {

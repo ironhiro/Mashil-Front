@@ -45,7 +45,7 @@ const external = { target: "_blank", rel: "noopener noreferrer" } as const;
 export function AboutPage() {
     const { t } = useTranslation();
     const navigate = useNavigate();
-    const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/me"));
+    const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(ACCOUNTS ? "/me" : "/", { replace: true }));
     return (
         <Stack spacing={3} sx={{ maxWidth: 640, mx: "auto", width: "100%" }}>
             <Stack direction="row" alignItems="center" spacing={1}>

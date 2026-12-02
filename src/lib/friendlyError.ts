@@ -4,8 +4,15 @@
  */
 import i18n from "../i18n";
 import { ko } from "../i18n/locales/ko";
+import { HttpError } from "./httpError";
 
 type ErrorCode = keyof typeof ko.errors.code;
+
+/** 오류의 HTTP 상태. 알 수 없으면 null (네트워크 실패, 깨진 응답) */
+export function httpStatusOf(err: unknown): number | null {
+    if (err instanceof HttpError) return err.status;
+    return statusOf((err as Error)?.message ?? "");
+}
 
 function statusOf(msg: string): number | null {
     const m = msg.match(/^HTTP (\d{3})/);
@@ -45,7 +52,7 @@ export function friendlyError(err: unknown, fallback?: string): string {
     const code = codeOf(msg);
     if (code) return t(`errors.code.${code}`);
 
-    const status = statusOf(msg);
+    const status = httpStatusOf(err);
     if (status === 401) return t("errors.unauthorized");
     if (status === 403) return t("errors.forbidden");
     if (status === 404) return t("errors.notFound");

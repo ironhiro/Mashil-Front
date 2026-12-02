@@ -8,17 +8,21 @@ import { tileStateOf } from "../design/statusTile";
 import { MARKER_SIZE, createClusterButton, createMarkerButton } from "../lib/mapMarker";
 import { darkMirror, lightMirror } from "../design/tokens";
 import { loadKakaoMaps } from "../lib/kakaoMap";
-import { groupOverlapping } from "../lib/mapCluster";
+import { groupOverlapping, mergeCrowdedClusters } from "../lib/mapCluster";
 import type { PinBox } from "../lib/mapCluster";
-import { statusOf } from "../lib/openStatus";
+import { STATUS_REFRESH_MS, statusOf } from "../lib/openStatus";
+import type { TileState } from "../design/statusTile";
 import type { LatLng as Coord, ToiletNear } from "../api";
 import { openStatusLabel } from "./OpenStatusBadge";
+import { LoadingPlate } from "./LoadingPlate";
 
 interface Props {
     /** null = still finding the user's location (the box shows the locating step) */
     center: Coord | null;
     /** the nearby query has no data yet */
     loadingPlaces?: boolean;
+    /** 찾기는 끝났는데 보여 줄 곳이 없을 때 지도 위에 띄울 안내 (없으면 띄우지 않음) */
+    emptyLabel?: string | null;
     radiusM: number;
     toilets: ToiletNear[];
     selectedId: number | null;
@@ -41,7 +45,14 @@ interface Pin {
     toilet: ToiletNear;
     /** 화면에 그려진 크기 (px). 묶여 숨겨져 있으면 잴 수 없으니 처음 잰 값을 둔다 */
     size: { width: number; height: number } | null;
+    /** 그릴 때의 상태 (시각이 지나 바뀌었는지 보려고) */
+    state: TileState;
+    /** 지금 지도에 붙어 있는지. 붙이고 떼는 일이 비싸서 바뀔 때만 한다 */
+    shown: boolean;
 }
+
+/** 묶음 마커 크기 (app.css `.marker-cluster`) */
+const CLUSTER_SIZE = { width: 34, height: 34 };
 
 /** 아직 못 잰 마커의 크기 (핀 모양) */
 const PIN_FALLBACK = MARKER_SIZE;
@@ -49,6 +60,8 @@ const PIN_FALLBACK = MARKER_SIZE;
 /** 지도 아래에 남겨 둘 여백 (px). 하단 탭(없으면 화면 아래)과 지도 테두리 사이.
  *  App 의 Container 아래 여백(py: 3 = 24px, --space-lg)과 같아야 페이지가 화면보다 길어지지 않는다 */
 const MAP_BOTTOM_GAP = 24;
+/** 지도 타일을 이만큼 기다려도 다 못 받으면 "지도를 불러오고 있어요" 판을 걷는다 (타일만 막혀도 핀은 쓸 수 있게) */
+const TILES_WAIT_MS = 8_000;
 /** 이보다 작게는 줄이지 않는다 (가로 화면, 아주 작은 창) */
 const MAP_MIN_HEIGHT = 320;
 
@@ -68,6 +81,7 @@ export function MapView({
     routeFrom,
     routeTo,
     loadingPlaces = false,
+    emptyLabel = null,
 }: Props) {
     const containerRef = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<kakao.maps.Map | null>(null);
@@ -96,7 +110,23 @@ export function MapView({
     const [ready, setReady] = useState(false);
     // the first full set of map tiles has been drawn (Kakao 'tilesloaded')
     const [tilesLoaded, setTilesLoaded] = useState(false);
+    // 지도는 만들어졌는데 타일이 끝내 안 오면 (타일 서버만 막힘, 느린 망) 판이 핀을 끝없이 덮지 않게 걷는다
+    useEffect(() => {
+        if (!ready || tilesLoaded) return;
+        const id = window.setTimeout(() => setTilesLoaded(true), TILES_WAIT_MS);
+        return () => window.clearTimeout(id);
+    }, [ready, tilesLoaded]);
+    // 지도 SDK 를 못 받았을 때 "다시 시도"를 누르면 올린다
+    const [sdkAttempt, setSdkAttempt] = useState(0);
     const [height, setHeight] = useState<number>(MAP_MIN_HEIGHT);
+    // 시각이 지나 핀의 상태(열림, 곧 닫힘, 종료)가 달라지면 올려서 마커를 다시 그린다
+    const [statusRev, setStatusRev] = useState(0);
+    useEffect(() => {
+        const id = window.setInterval(() => {
+            if (pinsRef.current.some((p) => tileStateOf(statusOf(p.toilet)) !== p.state)) setStatusRev((n) => n + 1);
+        }, STATUS_REFRESH_MS);
+        return () => window.clearInterval(id);
+    }, []);
 
     // 0) 지도 칸 높이 = 화면 높이 - 지도가 문서에서 시작하는 위치 - 아래 여백. 창 크기·회전이 바뀌면 다시 잰다
     useLayoutEffect(() => {
@@ -171,7 +201,7 @@ export function MapView({
         };
         // only the first center / radiusM; later changes go through the effects below
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [hasCenter]);
+    }, [hasCenter, sdkAttempt]);
 
     // 1b) 라이트·다크 전환 시 원 색 갱신
     useEffect(() => {
@@ -217,7 +247,6 @@ export function MapView({
     // 3) toilets 변경 시 상태 타일 마커 다시 그리기
     useEffect(() => {
         if (!ready || !mapRef.current) return;
-        const map = mapRef.current;
         const maps = window.kakao.maps;
 
         pinsRef.current.forEach((p) => p.overlay.setMap(null));
@@ -225,8 +254,9 @@ export function MapView({
         for (const toilet of toilets) {
             if (toilet.latitude == null || toilet.longitude == null) continue;
             const status = statusOf(toilet);
+            const state = tileStateOf(status);
             // 글자 없는 핀: 상태는 모양과 색으로, 이름과 상태는 화면 낭독기에
-            const el = createMarkerButton(tileStateOf(status));
+            const el = createMarkerButton(state);
             el.setAttribute("aria-label", `${toilet.name}, ${openStatusLabel(t, status, "full")}`);
             el.addEventListener("click", () => onSelectRef.current(toilet));
             const overlay = new maps.CustomOverlay({
@@ -237,12 +267,12 @@ export function MapView({
                 zIndex: 10,
                 clickable: true,
             });
-            overlay.setMap(map);
-            next.push({ overlay, el, toiletId: toilet.id, toilet, size: null });
+            // 여기서 지도에 붙이지 않는다: 묶일 핀까지 붙였다 떼면 수백 곳에서 화면이 멈춘다.
+            // 바로 아래 선택 효과(3b)가 묶기를 돌려 따로 보일 핀만 붙인다
+            next.push({ overlay, el, toiletId: toilet.id, toilet, size: null, state, shown: false });
         }
         pinsRef.current = next;
-        regroupRef.current();
-    }, [ready, toilets, t]);
+    }, [ready, toilets, t, statusRev]);
 
     // 3a) 겹친 마커 묶기. 고른 화장실은 묶지 않고 늘 따로 보인다
     const regroupRef = useRef<() => void>(() => undefined);
@@ -255,9 +285,14 @@ export function MapView({
 
         const projection = map.getProjection();
         const pins = pinsRef.current;
+        const show = (p: Pin, on: boolean) => {
+            if (p.shown === on) return;
+            p.overlay.setMap(on ? map : null);
+            p.shown = on;
+        };
         const free: Pin[] = [];
         for (const p of pins) {
-            if (p.toiletId === selectedIdRef.current) p.overlay.setMap(map);
+            if (p.toiletId === selectedIdRef.current) show(p, true);
             else free.push(p);
         }
         const boxes: PinBox[] = free.map((p) => {
@@ -265,13 +300,13 @@ export function MapView({
             const pt = projection.containerPointFromCoords(p.overlay.getPosition());
             return { x: pt.x, y: pt.y, ...(p.size ?? PIN_FALLBACK) };
         });
-        for (const group of groupOverlapping(boxes)) {
+        for (const group of mergeCrowdedClusters(groupOverlapping(boxes), boxes, CLUSTER_SIZE)) {
             const members = group.map((i) => free[i]);
             if (members.length === 1) {
-                members[0].overlay.setMap(map);
+                show(members[0], true);
                 continue;
             }
-            members.forEach((m) => m.overlay.setMap(null));
+            members.forEach((m) => show(m, false));
             const lat = members.reduce((s, m) => s + m.overlay.getPosition().getLat(), 0) / members.length;
             const lng = members.reduce((s, m) => s + m.overlay.getPosition().getLng(), 0) / members.length;
             const toiletsInGroup = members.map((m) => m.toilet);
@@ -303,7 +338,7 @@ export function MapView({
             if (selected && map && !map.getBounds().contain(overlay.getPosition())) map.panTo(overlay.getPosition());
         }
         regroupRef.current();
-    }, [ready, selectedId, toilets]);
+    }, [ready, selectedId, toilets, t, statusRev]);
 
     // 4) 거리 표시선 — routeFrom + routeTo 둘 다 있을 때만
     useEffect(() => {
@@ -339,12 +374,20 @@ export function MapView({
                 {/* loading steps as they really happen: locating, then the map, then the places */}
                 {!error && (!center || !ready || !tilesLoaded) && (
                     <div className="map-loading">
-                        <MapLoadingPlate label={!center ? t("map.locating") : t("map.loading")} />
+                        <LoadingPlate label={!center ? t("map.locating") : t("map.loading")} />
                     </div>
                 )}
                 {!error && center && ready && tilesLoaded && loadingPlaces && (
                     <div className="map-loading is-floating">
-                        <MapLoadingPlate label={t("map.findingPlaces")} />
+                        <LoadingPlate label={t("map.findingPlaces")} />
+                    </div>
+                )}
+                {/* 찾았는데 보여 줄 곳이 없으면 빈 지도만 두지 않고 알린다 */}
+                {!error && center && ready && !loadingPlaces && emptyLabel && (
+                    <div className="map-loading is-floating is-low">
+                        <div className="loading-plate is-note" role="status" aria-live="polite">
+                            {emptyLabel}
+                        </div>
                     </div>
                 )}
                 {/* 핀 모양 설명: 지도 왼쪽 위 "?" 단추를 누르면 펼친다 (늘 띄워 두면 지도를 가린다) */}
@@ -372,22 +415,26 @@ export function MapView({
                     </Button>
                 )}
             </Box>
-            {error && <Alert severity="error">{error}</Alert>}
+            {error && (
+                <Alert
+                    severity="error"
+                    action={
+                        <Button
+                            color="inherit"
+                            size="small"
+                            onClick={() => {
+                                setError(null);
+                                setSdkAttempt((n) => n + 1);
+                            }}
+                        >
+                            {t("common.retry")}
+                        </Button>
+                    }
+                >
+                    {error}
+                </Alert>
+            )}
         </Stack>
-    );
-}
-
-/** a signage plate with three cells that fill one at a time (departure-board stiff, still under reduced motion) */
-function MapLoadingPlate({ label }: { label: string }) {
-    return (
-        <div className="loading-plate" role="status" aria-live="polite">
-            <span className="loading-cells" aria-hidden="true">
-                <span />
-                <span />
-                <span />
-            </span>
-            <span>{label}</span>
-        </div>
     );
 }
 
@@ -425,6 +472,8 @@ function MarkerHelp() {
                 onClose={() => setAnchor(null)}
                 anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
                 transformOrigin={{ vertical: "top", horizontal: "left" }}
+                // 부드럽게 커지는 MUI 기본 전환 없이 바로 뜨고 사라진다 (docs/07-ui-design.md)
+                transitionDuration={0}
                 slotProps={{
                     paper: {
                         role: "dialog",

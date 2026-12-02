@@ -1,3 +1,4 @@
+import { BoardSkeleton } from "./LoadingPlate";
 import { useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -111,7 +112,10 @@ export function SearchResults({ results, total, loading, failed, page, pageCount
 
             {failed ? (
                 <p className="board-empty">{t("search.failed")}</p>
-            ) : !loading && (results?.length ?? 0) === 0 ? (
+            ) : loading ? (
+                // 찾는 동안: 근처 목록과 같은 자리 표시 줄 ("찾는 중"은 머리 줄이 말한다)
+                <BoardSkeleton />
+            ) : (results?.length ?? 0) === 0 ? (
                 <p className="board-empty">{t("search.empty")}</p>
             ) : (
                 <div

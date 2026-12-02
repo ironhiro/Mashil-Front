@@ -306,6 +306,15 @@ export async function searchLocal(q: string, near: LatLng | null, offset: number
 }
 
 /** 앱을 켜자마자 받아 두기 (첫 지도가 기다리지 않게). 실패해도 첫 찾기 때 다시 받는다 */
+/**
+ * 지금(한국 시간)이 공휴일인가. 공휴일 목록은 전국 목록(snapshot)에 실려 오므로 그것을 받아야 안다
+ * (홈을 거쳤으면 이미 받아 둔 것을 쓴다). 못 받으면 예외.
+ */
+export async function isHolidayKst(nowMs: number = Date.now()): Promise<boolean> {
+    const ix = await loadIndex();
+    return ix.holidays.has(new Date(nowMs + 9 * 3_600_000).toISOString().slice(0, 10));
+}
+
 export function preloadToilets(): void {
     void loadIndex().catch(() => undefined);
     void loadStats();

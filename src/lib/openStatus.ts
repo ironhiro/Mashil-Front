@@ -83,6 +83,12 @@ const HOUR_RANGE_RE = /(?<!\d)(\d{1,2})\s*[~∼〜]\s*(\d{1,2})(?![\d:])/;
 /** "곧 닫힘" 기준 (분) — docs/07-ui-design.md §3 */
 export const CLOSING_SOON_MIN = 30;
 
+/**
+ * 켜 둔 화면에서 개방 상태를 다시 판정하고 다시 그리는 간격.
+ * 판정은 찾을 때 한 번 하므로, 다시 하지 않으면 닫는 시각이 지난 곳이 열림으로 남는다.
+ */
+export const STATUS_REFRESH_MS = 30_000;
+
 export function parseOpenStatus(
     openHours: string | null,
     openHoursDetail: string | null,

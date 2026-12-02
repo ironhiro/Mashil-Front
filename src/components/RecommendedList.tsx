@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { RecommendedToilet, ToiletNear } from "../api";
 import { BoardRowContent } from "./BoardRow";
+import { BoardSkeleton } from "./LoadingPlate";
 import { ACCOUNTS } from "../lib/features";
 
 interface Props {
@@ -25,7 +26,13 @@ export function RecommendedList({ items, loading, failed, onSelect, onShowList }
             </div>
             <p className="rec-intro">{t(ACCOUNTS ? "recommend.intro" : "recommend.introRatingsOnly")}</p>
 
-            {loading && <p className="board-empty">{t("recommend.loading")}</p>}
+            {/* 고르는 동안: 근처 목록과 같은 자리 표시 줄. 글자는 화면 낭독기에만 */}
+            {loading && (
+                <>
+                    <p className="visually-hidden" role="status">{t("recommend.loading")}</p>
+                    <BoardSkeleton rows={3} />
+                </>
+            )}
             {failed && <p className="board-empty">{t("recommend.failed")}</p>}
             {items && items.length === 0 && (
                 <div className="board-empty">

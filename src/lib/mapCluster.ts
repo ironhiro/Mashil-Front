@@ -47,6 +47,56 @@ export function groupOverlapping(boxes: PinBox[]): number[][] {
     return groups;
 }
 
+/** 묶음 마커끼리는 가운데가 마커 크기의 이 비율 안으로 붙으면 합친다 (숫자가 서로 가리지 않게) */
+const CLUSTER_MERGE_RATIO = 0.8;
+
+/**
+ * 묶음 마커끼리 겹치는 것을 합친다. 넓은 반경에서는 묶음이 백 개 넘게 생기고 서로 겹쳐 숫자가 가려진다.
+ * 핀 하나짜리는 건드리지 않는다. 묶음의 자리는 묶인 핀들의 가운데 (지도에 그리는 자리와 같다).
+ * 합친 묶음의 가운데가 옮겨 가므로 몇 번 되풀이한다.
+ */
+export function mergeCrowdedClusters(groups: number[][], boxes: PinBox[], clusterSize: { width: number; height: number }): number[][] {
+    let current = groups;
+    for (let pass = 0; pass < 4; pass++) {
+        const anchors = current.map((g) => {
+            let x = 0;
+            let y = 0;
+            for (const i of g) {
+                x += boxes[i].x;
+                y += boxes[i].y;
+            }
+            return { x: x / g.length, y: y / g.length };
+        });
+        const taken = new Array<boolean>(current.length).fill(false);
+        const next: number[][] = [];
+        let merged = false;
+        for (let i = 0; i < current.length; i++) {
+            if (taken[i]) continue;
+            taken[i] = true;
+            if (current[i].length === 1) {
+                next.push(current[i]);
+                continue;
+            }
+            const group = [...current[i]];
+            for (let j = i + 1; j < current.length; j++) {
+                if (taken[j] || current[j].length === 1) continue;
+                if (
+                    Math.abs(anchors[i].x - anchors[j].x) < clusterSize.width * CLUSTER_MERGE_RATIO &&
+                    Math.abs(anchors[i].y - anchors[j].y) < clusterSize.height * CLUSTER_MERGE_RATIO
+                ) {
+                    taken[j] = true;
+                    group.push(...current[j]);
+                    merged = true;
+                }
+            }
+            next.push(group);
+        }
+        current = next;
+        if (!merged) break;
+    }
+    return current;
+}
+
 export type ClusterSort = "distance" | "recommend";
 
 /**

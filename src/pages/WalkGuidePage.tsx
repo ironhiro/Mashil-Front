@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Box, Button, CircularProgress, IconButton, Stack, Typography, useMediaQuery } from "@mui/material";
+import { Alert, Box, Button, IconButton, Stack, Typography, useMediaQuery } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import MyLocationIcon from "@mui/icons-material/MyLocation";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { fetchToilet, fetchWalkRoute, WALK_ROUTE_ENABLED } from "../api";
 import type { LatLng, WalkRoute, WalkRouteError } from "../api";
@@ -18,6 +19,8 @@ import { isApp, openAppSettings, watchPosition } from "../lib/nativeBridge";
 import { KakaoDirectionsButton } from "../components/KakaoDirections";
 import type { LocationFailure, WatchedPosition } from "../lib/nativeBridge";
 import { statusOf } from "../lib/openStatus";
+import { friendlyError, httpStatusOf } from "../lib/friendlyError";
+import { LoadingPlate, PageLoadingPlate } from "../components/LoadingPlate";
 import {
     OFF_ROUTE_FIXES,
     OFF_ROUTE_M,
@@ -51,7 +54,9 @@ export function WalkGuidePage() {
         queryFn: () => fetchToilet(toiletId),
     });
 
-    const exit = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate(`/toilets/${toiletId}`, { replace: true }));
+    // 주소로 바로 들어와 돌아갈 기록이 없으면 그 화장실의 상세로, 번호가 숫자가 아니면 (/toilets/abc/guide) 홈으로
+    const exit = () =>
+        window.history.state?.idx > 0 ? navigate(-1) : navigate(Number.isFinite(toiletId) ? `/toilets/${toiletId}` : "/", { replace: true });
 
     const toilet = query.data;
     const dest: LatLng | null =
@@ -63,19 +68,25 @@ export function WalkGuidePage() {
     const name = toilet?.name ?? snap?.name ?? "";
 
     if (!dest) {
+        const lookupFailed = query.isError && httpStatusOf(query.error) !== 404;
         return (
             <Stack spacing={2}>
                 <Typography component="h1" variant="h5">
                     {t("guide.title")}
                 </Typography>
                 {query.isLoading ? (
-                    <Stack direction="row" spacing={1} alignItems="center" role="status">
-                        <CircularProgress size={18} color="inherit" aria-hidden />
-                        <span>{t("common.loading")}</span>
-                    </Stack>
+                    <PageLoadingPlate label={t("common.loading")} />
                 ) : (
                     <>
-                        <Alert severity="error">{t("guide.noCoords")}</Alert>
+                        {/* 조회 실패(다시 해 볼 수 있음), 없는 화장실, 좌표 없는 화장실은 서로 다른 안내 */}
+                        <Alert severity="error">
+                            {lookupFailed ? friendlyError(query.error, t("home.loadFailed")) : toilet ? t("guide.noCoords") : t("detail.notFound")}
+                        </Alert>
+                        {lookupFailed && (
+                            <Button variant="contained" onClick={() => void query.refetch()} disabled={query.isFetching}>
+                                {t("common.retry")}
+                            </Button>
+                        )}
                         <Button variant="outlined" onClick={exit}>
                             {t("detail.back")}
                         </Button>
@@ -91,6 +102,14 @@ export function WalkGuidePage() {
     })() : null;
 
     return <GuideBody toiletId={toiletId} name={name} dest={dest} pin={pin} onExit={exit} />;
+}
+
+/** 걷는 시간: 한 시간부터는 시간과 분으로 (먼 곳을 주소로 바로 열면 "약 6365분"처럼 나왔다) */
+function walkTimeLabel(t: TFunction, minutes: number): string {
+    if (minutes < 60) return t("guide.minutes", { count: minutes });
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest === 0 ? t("guide.hours", { count: hours }) : t("guide.hoursMinutes", { hours, minutes: rest });
 }
 
 function GuideBody({
@@ -300,7 +319,7 @@ function GuideBody({
                         <>
                             <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1 }}>
                                 <div className="plate">
-                                    <span className="figure">{t("guide.minutes", { count: onRoute?.minutes ?? est.minutes })}</span>
+                                    <span className="figure">{walkTimeLabel(t, onRoute?.minutes ?? est.minutes)}</span>
                                     <span className="unit">{t(onRoute ? "guide.minutesRouteUnit" : "guide.minutesUnit")}</span>
                                 </div>
                                 <div className="plate">
@@ -328,10 +347,9 @@ function GuideBody({
                             </Typography>
                         </>
                     ) : (
-                        <Stack direction="row" spacing={1} alignItems="center" role="status">
-                            <CircularProgress size={24} thickness={5} aria-hidden sx={{ flexShrink: 0 }} />
-                            <span>{t("map.locating")}</span>
-                        </Stack>
+                        <Box>
+                            <LoadingPlate label={t("map.locating")} />
+                        </Box>
                     )}
 
                     <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 1 }}>

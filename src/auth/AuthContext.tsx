@@ -1,3 +1,4 @@
+import { safeStorage } from "../lib/safeStorage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -106,20 +107,20 @@ async function postAuth(path: string, payload: object): Promise<AuthResponse> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-    const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY));
+    const [token, setToken] = useState<string | null>(() => safeStorage.get(TOKEN_KEY));
     const [user, setUser] = useState<AuthUser | null>(() => {
-        const raw = localStorage.getItem(USER_KEY);
+        const raw = safeStorage.get(USER_KEY);
         return raw ? (JSON.parse(raw) as AuthUser) : null;
     });
 
     useEffect(() => {
-        if (token) localStorage.setItem(TOKEN_KEY, token);
-        else localStorage.removeItem(TOKEN_KEY);
+        if (token) safeStorage.set(TOKEN_KEY, token);
+        else safeStorage.remove(TOKEN_KEY);
     }, [token]);
 
     useEffect(() => {
-        if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-        else localStorage.removeItem(USER_KEY);
+        if (user) safeStorage.set(USER_KEY, JSON.stringify(user));
+        else safeStorage.remove(USER_KEY);
     }, [user]);
 
     // 로그인한 사람이 바뀌면(로그아웃·다른 계정) 앞 사람의 개인 데이터 캐시를 비운다.
@@ -152,8 +153,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const applyResponse = useCallback(async (res: AuthResponse, extra: Partial<AuthUser>) => {
         sessionGen++; // 진행 중이던 앞 세션의 토큰 갱신 결과는 버린다
         const me = res.email === undefined ? await fetchMe(res.token) : null;
-        if (res.refreshToken) localStorage.setItem(REFRESH_KEY, res.refreshToken);
-        else localStorage.removeItem(REFRESH_KEY);
+        if (res.refreshToken) safeStorage.set(REFRESH_KEY, res.refreshToken);
+        else safeStorage.remove(REFRESH_KEY);
         setToken(res.token);
         setUser({
             id: res.userId,
@@ -191,8 +192,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const logout = useCallback(() => {
         sessionGen++; // 진행 중인 토큰 갱신이 끝나도 세션을 되살리지 않게
-        const refreshToken = localStorage.getItem(REFRESH_KEY);
-        localStorage.removeItem(REFRESH_KEY);
+        const refreshToken = safeStorage.get(REFRESH_KEY);
+        safeStorage.remove(REFRESH_KEY);
         if (refreshToken && !USE_MOCK) {
             // 서버 세션 폐기 — 실패해도 로컬 로그아웃은 진행
             void fetch("/api/auth/logout", {
@@ -223,7 +224,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         // 서버가 세션(refresh token)까지 지웠다. 이 기기의 흔적만 정리한다
         sessionGen++;
-        localStorage.removeItem(REFRESH_KEY);
+        safeStorage.remove(REFRESH_KEY);
         if (provider) void nativeSignOut(provider);
         setToken(null);
         setUser(null);
@@ -249,7 +250,7 @@ export function useAuth(): AuthState {
 
 /** 인증 헤더가 필요한 fetch 호출이 토큰을 가져갈 모듈 게이트 — 함수 호출 시점의 최신 값을 읽음. */
 export function readAuthToken(): string | null {
-    return localStorage.getItem(TOKEN_KEY);
+    return safeStorage.get(TOKEN_KEY);
 }
 
 /** 토큰이 바뀌었거나(갱신) 세션이 끝났을 때 AuthProvider 에 알리는 창 이벤트 */
@@ -271,11 +272,11 @@ let sessionGen = 0;
 export function refreshAccessToken(staleToken?: string | null): Promise<string | null> {
     if (USE_MOCK) return Promise.resolve(null);
     // 401 을 받은 토큰이 이미 다른 요청의 갱신으로 바뀌었으면, 또 회전시키지 않고 지금 토큰으로 다시 보낸다
-    const current = localStorage.getItem(TOKEN_KEY);
+    const current = safeStorage.get(TOKEN_KEY);
     if (!refreshing && staleToken && current && current !== staleToken) return Promise.resolve(current);
     refreshing ??= (async () => {
         const gen = sessionGen;
-        const refreshToken = localStorage.getItem(REFRESH_KEY);
+        const refreshToken = safeStorage.get(REFRESH_KEY);
         if (!refreshToken) return null;
         let res: Response;
         try {
@@ -290,9 +291,9 @@ export function refreshAccessToken(staleToken?: string | null): Promise<string |
         if (!res.ok) {
             if (gen !== sessionGen) return null; // 기다리는 사이 로그아웃했거나 다른 계정으로 들어왔다
             if (res.status === 400 || res.status === 401) {
-                localStorage.removeItem(REFRESH_KEY);
-                localStorage.removeItem(TOKEN_KEY);
-                localStorage.removeItem(USER_KEY);
+                safeStorage.remove(REFRESH_KEY);
+                safeStorage.remove(TOKEN_KEY);
+                safeStorage.remove(USER_KEY);
                 window.dispatchEvent(new Event(EXPIRED_EVENT));
             }
             return null;
@@ -315,8 +316,8 @@ export function refreshAccessToken(staleToken?: string | null): Promise<string |
             }
             return null;
         }
-        localStorage.setItem(TOKEN_KEY, body.token);
-        if (body.refreshToken) localStorage.setItem(REFRESH_KEY, body.refreshToken);
+        safeStorage.set(TOKEN_KEY, body.token);
+        if (body.refreshToken) safeStorage.set(REFRESH_KEY, body.refreshToken);
         window.dispatchEvent(new CustomEvent<string>(TOKEN_EVENT, { detail: body.token }));
         return body.token;
     })().finally(() => {
