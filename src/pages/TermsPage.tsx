@@ -63,7 +63,7 @@ export function TermsPage() {
                 </Box>
             ))}
 
-            <Button color="secondary" onClick={() => navigate(-1)}>
+            <Button color="secondary" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate("/", { replace: true }))}>
                 {t("detail.back")}
             </Button>
         </Box>

@@ -95,7 +95,11 @@ export function ToiletInteractions({ toiletId, averageRating, ratingCount = 0 }:
             qc.invalidateQueries({ queryKey: ["toilet", toiletId] }); // 상세 화면의 평균
             qc.invalidateQueries({ queryKey: ["toilet-my-rating", toiletId] });
         },
-        onError: (e: Error) => setError(friendlyError(e, t("interactions.ratingFailed"))),
+        onError: (e: Error) => {
+            // 등록되지 않았으니 누른 별을 서버 값으로 되돌린다 (채워진 채 두면 등록된 것처럼 보인다)
+            setPendingScore(null);
+            setError(friendlyError(e, t("interactions.ratingFailed")));
+        },
     });
 
     // 도움돼요 / 아니에요: 같은 버튼을 다시 누르면 취소. 응답의 집계로 그 댓글만 바꾼다
@@ -190,7 +194,15 @@ export function ToiletInteractions({ toiletId, averageRating, ratingCount = 0 }:
                                 getLabelText={(v) => t("interactions.starLabel", { count: v })}
                                 emptyLabelText={t("interactions.noRating")}
                                 // 별 하나가 누르는 칸 하나: 36px 별 + 6px 여백 = 48px (Material 3 48dp, HIG 44pt)
-                                sx={{ fontSize: "2.25rem", "& .MuiRating-icon": { p: "6px" } }}
+                                // 글꼴을 크게 쓰는 좁은 화면에서는 다섯 개가 한 줄에 안 들어간다: 넘치지 않고 다음 줄로 꺾인다
+                                // (MUI 는 폭을 min-content 로 둔다. 그대로 꺾으면 별 하나 폭이 되어 세로로 서므로 폭을 내용에 맞춘다)
+                                sx={{
+                                    fontSize: "2.25rem",
+                                    width: "auto",
+                                    maxWidth: "100%",
+                                    flexWrap: "wrap",
+                                    "& .MuiRating-icon": { p: "6px" },
+                                }}
                             />
                             {ratingMut.isPending && <CircularProgress size={16} />}
                             {ratingMut.isSuccess && !ratingMut.isPending && (

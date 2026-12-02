@@ -20,6 +20,7 @@ import { PublicTermsScreen } from "./components/PublicTermsScreen";
 import { GetAppScreen } from "./components/GetAppScreen";
 import { sentryEnvironment } from "./lib/sentryEnv";
 import { installBackHandler } from "./lib/backHandler";
+import { watchTextZoom } from "./lib/textZoom";
 
 // Android 뒤로 가기가 열린 시트·대화상자부터 닫게 (앱이 window.__mashilBack 을 먼저 부른다)
 installBackHandler();
@@ -76,6 +77,9 @@ const queryClient = new QueryClient({
         queries: { staleTime: 30_000, retry: 1 },
     },
 });
+
+// 시스템 글꼴 배율을 재서 글자 크기 토큰에 반영한다 (그리기 전에)
+watchTextZoom();
 
 const root = createRoot(document.getElementById("root")!);
 

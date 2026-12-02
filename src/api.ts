@@ -5,6 +5,7 @@ import type { ChangeRequestKind, ChangeRequestStatus } from "./lib/enums";
 import { USE_MOCK } from "./mock/flag";
 import { nearbyLocal, recommendedLocal, searchLocal } from "./lib/toiletIndex";
 import { DEVICE_KEY_HEADER, deviceKey } from "./lib/deviceKey";
+import { HttpError } from "./lib/httpError";
 
 /** 서버가 KST·요일·공휴일·자정 넘김을 반영해 판정한 영업 상태 (docs/API.md). */
 export interface ServerOpenStatus {
@@ -95,7 +96,8 @@ async function apiFetch<T>(path: string, options: FetchOptions = {}): Promise<T>
     }
     if (!res.ok) {
         const text = await res.text();
-        throw new Error(text || `HTTP ${res.status}`);
+        // 본문(오류 코드)이 있어도 HTTP 상태를 함께 들고 간다 (429, 404 를 문구로 가를 수 있게)
+        throw new HttpError(res.status, text || `HTTP ${res.status}`);
     }
     onHeaders?.(res.headers);
     if (res.status === 204) return undefined as T;

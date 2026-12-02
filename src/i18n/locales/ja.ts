@@ -169,6 +169,9 @@ export const ja: Messages = {
         destPin: "トイレ",
         minutes_one: "約{{count}}分",
         minutes_other: "約{{count}}分",
+        hours_one: "約{{count}}時間",
+        hours_other: "約{{count}}時間",
+        hoursMinutes: "約{{hours}}時間{{minutes}}分",
         minutesUnit: "徒歩（目安）",
         minutesRouteUnit: "徒歩（経路基準）",
         routeUnit: "残りの道のり",
@@ -353,6 +356,7 @@ export const ja: Messages = {
         total_other: "全{{count}}か所",
         filtered: "選択した条件に合う場所（全{{total}}か所中）",
         empty: "条件に合うトイレがありません。",
+        emptyNearby: "この近くには登録されたトイレがありません。フィルターで検索範囲を広げるか、地図を動かして探し直してください。",
         stateHead: "状態",
     },
     openStatus: {

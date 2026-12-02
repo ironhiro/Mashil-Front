@@ -24,6 +24,7 @@ import { SearchResults } from "../components/SearchResults";
 import { SearchField } from "../components/SearchField";
 import type { LatLng, ToiletNear } from "../api";
 import { MapView } from "../components/MapView";
+import { STATUS_REFRESH_MS } from "../lib/openStatus";
 import { BoardRowContent } from "../components/BoardRow";
 import CloseIcon from "@mui/icons-material/Close";
 import IosShareIcon from "@mui/icons-material/IosShare";
@@ -56,6 +57,7 @@ import { preloadToilets } from "../lib/toiletIndex";
 import { ACCOUNTS } from "../lib/features";
 import { useAdminTaps } from "../lib/adminTaps";
 import { useAppAdBanner } from "../lib/appAdBanner";
+import { useBackCloser } from "../lib/backHandler";
 
 const SEOUL_CITY_HALL: LatLng = { lat: 37.5666, lng: 126.9784 };
 
@@ -206,7 +208,13 @@ export function HomePage() {
                 if (cancelled) return;
                 if (hadCenter) return; // 다시 재기 실패: 보고 있던 화면을 그대로 둔다
                 setCenter(SEOUL_CITY_HALL);
-                setGeoFailure(err instanceof LocationError ? err.reason : "failed");
+                const reason = err instanceof LocationError ? err.reason : "failed";
+                setGeoFailure(reason);
+                // 낮은 정확도로 시간 안에 못 받았으면 (기억값도 네트워크 위치도 없는 기기) GPS 로 한 번 더 묻는다.
+                // 얻으면 LOCATION_FOUND_EVENT 를 받아 아래 효과가 내 위치로 옮긴다
+                if (reason === "timeout") {
+                    getCurrentPosition({ enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 }).catch(() => undefined);
+                }
             });
         return () => {
             cancelled = true;
@@ -229,7 +237,11 @@ export function HomePage() {
         };
         const onVisible = () => {
             if (document.visibilityState !== "visible") return;
-            getCurrentPosition({ enableHighAccuracy: false, timeout: 8_000, maximumAge: QUICK_LOCATION_MAX_AGE_MS }).catch(() => undefined);
+            // 위치를 방금 켰으면 기억값이 없어 낮은 정확도로는 시간 안에 못 받는 기기가 있다: 그때는 GPS 로 한 번 더 묻는다
+            // (얻으면 getCurrentPosition 이 LOCATION_FOUND_EVENT 를 내고 위의 onFound 가 옮긴다)
+            getCurrentPosition({ enableHighAccuracy: false, timeout: 8_000, maximumAge: QUICK_LOCATION_MAX_AGE_MS })
+                .catch(() => getCurrentPosition({ enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 }))
+                .catch(() => undefined);
         };
         window.addEventListener(LOCATION_FOUND_EVENT, onFound);
         document.addEventListener("visibilitychange", onVisible);
@@ -239,16 +251,34 @@ export function HomePage() {
         };
     }, [geoFailure]);
 
+    // 개방 상태는 시각에 따라 바뀐다. 판정은 찾을 때 하므로 켜 둔 화면에서는 주기적으로 다시 찾고(기기 안의 목록이라 통신 없음),
+    // 결과가 같아도 "곧 닫힘"처럼 그릴 때 정해지는 것이 있어 다시 그린다. 화면이 가려져 있으면 쉰다
+    const [, setStatusTick] = useState(0);
+    useEffect(() => {
+        const id = window.setInterval(() => {
+            if (document.visibilityState === "visible") setStatusTick((n) => n + 1);
+        }, STATUS_REFRESH_MS);
+        return () => window.clearInterval(id);
+    }, []);
+
     const query = useQuery({
         enabled: center !== null,
         queryKey: ["toilets", "near", center?.lat, center?.lng, radiusM],
         queryFn: () => fetchNearbyToilets(center!.lat, center!.lng, radiusM),
+        refetchInterval: STATUS_REFRESH_MS,
     });
 
     const selectedToilet = useMemo<ToiletNear | null>(() => {
         if (!pickedToilet) return null;
         return query.data?.find((t) => t.id === pickedToilet.id) ?? pickedToilet;
     }, [pickedToilet, query.data]);
+
+    // 묶음 목록도 누른 때의 객체가 아니라 최신 찾기 결과로 그린다 (시각이 지나 개방 상태가 바뀌면 줄도 바뀌게)
+    const clusterNow = useMemo<ToiletNear[] | null>(() => {
+        if (!clusterItems) return null;
+        const fresh = new Map((query.data ?? []).map((t) => [t.id, t]));
+        return clusterItems.map((c) => fresh.get(c.id) ?? c);
+    }, [clusterItems, query.data]);
 
     const filteredToilets = useMemo(() => {
         return applyFilter(query.data ?? [], filter);
@@ -259,6 +289,7 @@ export function HomePage() {
         enabled: center !== null && viewMode === ViewMode.Recommended,
         queryKey: ["toilets", "recommended", center?.lat, center?.lng, radiusM],
         queryFn: () => fetchRecommendedToilets(center!.lat, center!.lng, radiusM),
+        refetchInterval: STATUS_REFRESH_MS,
     });
     const recommended = useMemo(() => {
         if (!recQuery.data) return undefined;
@@ -266,12 +297,36 @@ export function HomePage() {
         return recQuery.data.filter((r) => allowed.has(r.toilet.id));
     }, [recQuery.data, filter]);
 
+    // 다른 화면으로는 한 번만 넘어간다: 줄을 빠르게 두 번 누르면 상세가 기록에 두 번 쌓여 뒤로를 두 번 눌러야 했다.
+    // 홈은 넘어가면 사라지고 돌아오면 새로 그려지므로 다시 풀 필요는 없다 (혹시 남아 있을 때를 위해 잠깐 뒤에 푼다)
+    const leaving = useRef(false);
+    const leave = (to: string, state?: unknown) => {
+        if (leaving.current) return;
+        leaving.current = true;
+        window.setTimeout(() => (leaving.current = false), 1000);
+        navigate(to, { state });
+    };
+
+    // Android 뒤로 키: 펼쳐진 묶음 목록이나 고른 화장실 카드가 있으면 그것부터 닫는다 (시트는 backHandler 가 먼저 닫는다)
+    useBackCloser(() => {
+        if (clusterItems) {
+            setClusterItems(null);
+            return true;
+        }
+        if (pickedToilet) {
+            setSelectedToilet(null);
+            setRouting(false);
+            return true;
+        }
+        return false;
+    });
+
     // 지도 가운데가 내 위치인가 (거리를 "내 위치에서"로 말할 수 있는가)
     const centeredOnMe = sameLatLng(userLocation, center);
 
     /** 상세 화면으로 — 거리 계산 기준점과 그 기준이 "내 위치"인지 함께 넘긴다 */
     const openDetail = (toilet: ToiletNear) => {
-        navigate(`/toilets/${toilet.id}`, { state: { origin: center, fromMe: centeredOnMe } });
+        leave(`/toilets/${toilet.id}`, { origin: center, fromMe: centeredOnMe });
     };
     const activeFilters = activeFilterCount(filter);
     const accessibleOnly = filter.facilities.includes(FacilityFilter.Accessible);
@@ -431,6 +486,7 @@ export function HomePage() {
         <MapView
             center={center}
             loadingPlaces={query.isLoading}
+            emptyLabel={query.data && filteredToilets.length === 0 ? t(query.data.length === 0 ? "list.emptyNearby" : "list.empty") : null}
             radiusM={radiusM}
             toilets={filteredToilets}
             selectedId={selectedToilet?.id ?? null}
@@ -474,7 +530,7 @@ export function HomePage() {
             pageLoading={search.isPlaceholderData}
             onPage={(p) => setSearchPage(Math.min(Math.max(p, 0), searchPageCount - 1))}
             origin={userLocation ?? center}
-            onSelect={(r) => navigate(`/toilets/${r.id}`)}
+            onSelect={(r) => leave(`/toilets/${r.id}`)}
         />
     ) : (
         <>
@@ -483,6 +539,7 @@ export function HomePage() {
             <ToiletList
                 toilets={filteredToilets}
                 totalBeforeFilter={query.data?.length}
+                loading={query.isPending}
                 selectedId={selectedToilet?.id ?? null}
                 onSelect={wide ? selectOnMap : openDetail}
             />
@@ -505,10 +562,10 @@ export function HomePage() {
     const selection = (
         <>
         {/* === 겹친 마커 묶음 목록 === */}
-        {clusterItems && (
+        {clusterNow && (
             <ClusterList
                 ref={clusterRef}
-                items={clusterItems}
+                items={clusterNow}
                 sort={clusterSort}
                 onSortChange={setClusterSort}
                 radiusM={radiusM}
@@ -622,13 +679,11 @@ export function HomePage() {
                                 fullWidth
                                 startIcon={<NavigationIcon />}
                                 onClick={() =>
-                                    navigate(walkGuidePath(selectedToilet.id), {
-                                        state: {
-                                            name: selectedToilet.name,
-                                            lat: selectedToilet.latitude!,
-                                            lng: selectedToilet.longitude!,
-                                        } satisfies WalkGuideState,
-                                    })
+                                    leave(walkGuidePath(selectedToilet.id), {
+                                        name: selectedToilet.name,
+                                        lat: selectedToilet.latitude!,
+                                        lng: selectedToilet.longitude!,
+                                    } satisfies WalkGuideState)
                                 }
                             >
                                 {t("guide.start")}

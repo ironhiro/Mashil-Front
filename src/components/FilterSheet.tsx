@@ -147,7 +147,7 @@ export function FilterSheet({ open, onClose, center, filter, radiusM, onApply }:
                     <Button
                         variant="contained"
                         fullWidth
-                        sx={{ minHeight: 52, fontSize: 16 }}
+                        sx={{ minHeight: 52, fontSize: "var(--text-md)" }}
                         onClick={() => {
                             onApply(draft, draftRadius);
                             onClose();

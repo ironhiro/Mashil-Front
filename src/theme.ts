@@ -39,9 +39,11 @@ export const theme = createTheme({
         },
         h5: { fontWeight: 800, fontSize: "var(--text-2xl)", letterSpacing: "var(--tracking-display)", lineHeight: 1.05 },
         h6: { fontWeight: 800, fontSize: "var(--text-xl)", lineHeight: 1.1 },
-        subtitle1: { fontWeight: 800 },
-        subtitle2: { fontWeight: 800 },
-        button: { textTransform: "none", fontWeight: 800 },
+        // 글자 크기는 모두 토큰으로: MUI 기본값(rem)을 그대로 두면 시스템 글꼴 배율 상한(tokens.css `--tz-*`)을 타지 않아
+        // 배율 2.0 에서 단추와 소제목만 2배가 된다 (QA 2026-12-02, 에뮬레이터)
+        subtitle1: { fontWeight: 800, fontSize: "var(--text-md)" },
+        subtitle2: { fontWeight: 800, fontSize: "var(--text-sm)" },
+        button: { textTransform: "none", fontWeight: 800, fontSize: "var(--text-sm)" },
         body1: { fontSize: "var(--text-md)", lineHeight: 1.55 },
         body2: { fontSize: "var(--text-sm)", lineHeight: 1.5 },
         caption: { fontSize: "var(--text-xs)", fontWeight: 500 },
@@ -73,7 +75,9 @@ export const theme = createTheme({
                     "&:active": { transform: "translateY(1px)" },
                     "&.Mui-disabled": { opacity: 0.55, cursor: "not-allowed" },
                 },
-                sizeLarge: { minHeight: 52 },
+                // 큰·작은 단추의 MUI 기본 글자 크기(15px, 13px)도 글꼴 배율 상한을 타게 한다 (tokens.css `--tz-s`)
+                sizeLarge: { minHeight: 52, "&.MuiButton-sizeLarge": { fontSize: "calc(0.9375rem * var(--tz-s))" } },
+                sizeSmall: { "&.MuiButton-sizeSmall": { fontSize: "calc(0.8125rem * var(--tz-s))" } },
                 contained: { border: "var(--rule-bar) solid transparent" },
                 outlined: {
                     border: bar,
@@ -103,6 +107,7 @@ export const theme = createTheme({
                     borderRadius: 0,
                     border: bar,
                     minHeight: 44,
+                    fontSize: "var(--text-sm)",
                     textTransform: "none",
                     fontWeight: 500,
                     color: "var(--color-ink)",
@@ -115,6 +120,13 @@ export const theme = createTheme({
         },
         MuiChip: {
             styleOverrides: { root: { borderRadius: 0, fontWeight: 500 }, outlined: { border: bar } },
+        },
+        MuiInputBase: {
+            styleOverrides: {
+                // 입력 칸 높이는 em 인데, em 길이는 시스템 글꼴 배율을 받지 않는다 (글자만 커진다).
+                // 토큰이 지정 크기를 배율로 나눠 두었으므로 높이에는 배율을 다시 곱해야 글줄이 잘리지 않는다
+                input: { "&:not(textarea)": { height: "calc(1.4375em * var(--text-zoom, 1))" } },
+            },
         },
         MuiOutlinedInput: {
             styleOverrides: {

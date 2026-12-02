@@ -34,6 +34,8 @@ export function loadKakaoMaps(): Promise<typeof kakao.maps> {
         script.onload = onReady;
         script.onerror = () => {
             loadingPromise = null;
+            // 실패한 태그를 남겨 두면 다시 시도가 그 태그의 load 만 기다리다 끝나지 않는다
+            script.remove();
             reject(new Error(i18n.t("map.loadFailed")));
         };
         document.head.appendChild(script);

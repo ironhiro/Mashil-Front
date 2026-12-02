@@ -169,6 +169,9 @@ export const zhHant: Messages = {
         destPin: "廁所",
         minutes_one: "約 {{count}} 分鐘",
         minutes_other: "約 {{count}} 分鐘",
+        hours_one: "約 {{count}} 小時",
+        hours_other: "約 {{count}} 小時",
+        hoursMinutes: "約 {{hours}} 小時 {{minutes}} 分鐘",
         minutesUnit: "步行（估計）",
         minutesRouteUnit: "步行（依路線）",
         routeUnit: "剩餘路程",
@@ -353,6 +356,7 @@ export const zhHant: Messages = {
         total_other: "共 {{count}} 處",
         filtered: "符合所選條件的地點（共 {{total}} 處）",
         empty: "沒有符合條件的廁所。",
+        emptyNearby: "這附近沒有登記的廁所。請在篩選中擴大搜尋範圍，或移動地圖後重新搜尋。",
         stateHead: "狀態",
     },
     openStatus: {

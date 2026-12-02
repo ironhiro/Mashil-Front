@@ -173,6 +173,9 @@ export const ko = {
         destPin: "화장실",
         minutes_one: "약 {{count}}분",
         minutes_other: "약 {{count}}분",
+        hours_one: "약 {{count}}시간",
+        hours_other: "약 {{count}}시간",
+        hoursMinutes: "약 {{hours}}시간 {{minutes}}분",
         minutesUnit: "걸어서 (어림)",
         minutesRouteUnit: "걸어서 (경로 기준)",
         routeUnit: "남은 길",
@@ -357,6 +360,7 @@ export const ko = {
         total_other: "총 {{count}}곳",
         filtered: "선택한 조건에 맞는 곳 (전체 {{total}}곳 중)",
         empty: "조건에 맞는 화장실이 없어요.",
+        emptyNearby: "이 근처에는 등록된 화장실이 없어요. 필터에서 검색 반경을 넓히거나 지도를 옮겨 다시 찾아 보세요.",
         stateHead: "상태",
     },
     openStatus: {

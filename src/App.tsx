@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useRef } from "react";
-import { Box, CircularProgress, Container } from "@mui/material";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Box, Container } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { BottomNav, showsBottomNav } from "./components/BottomNav";
@@ -10,7 +10,56 @@ import { ToiletDetailPage } from "./pages/ToiletDetailPage";
 
 /** 이름 있는 export 를 React.lazy 가 받는 default 모양으로 */
 function page<K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) {
-    return lazy(() => load().then((m) => ({ default: m[name] })));
+    return lazy(() => {
+        setPendingPages(pendingPages + 1);
+        return load()
+            .then((m) => ({ default: m[name] }))
+            .finally(() => setPendingPages(pendingPages - 1));
+    });
+}
+
+// 지금 코드를 받고 있는 화면 수. 화면 이동은 전환(transition)이라 받는 동안 앞 화면이 그대로 남고 Suspense 대체 화면이 뜨지 않는다.
+// 그래서 받는 중인지를 따로 세어, 오래 걸리면 앞 화면 위에 로딩 판을 띄운다 (PagePending)
+let pendingPages = 0;
+const pendingListeners = new Set<() => void>();
+function setPendingPages(n: number) {
+    pendingPages = Math.max(0, n);
+    pendingListeners.forEach((l) => l());
+}
+function subscribePending(l: () => void) {
+    pendingListeners.add(l);
+    return () => void pendingListeners.delete(l);
+}
+
+/** 이보다 빨리 받으면 판을 띄우지 않는다 (번쩍임 방지) */
+const PENDING_SHOW_MS = 300;
+
+/** 다음 화면의 코드를 0.3초 넘게 받고 있으면 지금 화면 위에 로딩 판 */
+function PagePending() {
+    const { t } = useTranslation();
+    const pending = useSyncExternalStore(subscribePending, () => pendingPages > 0);
+    const [show, setShow] = useState(false);
+    useEffect(() => {
+        if (!pending) return;
+        const id = window.setTimeout(() => setShow(true), PENDING_SHOW_MS);
+        return () => {
+            window.clearTimeout(id);
+            setShow(false);
+        };
+    }, [pending]);
+    if (!show) return null;
+    return (
+        <div className="page-pending">
+            <LoadingPlate label={t("common.loadingPage")} />
+        </div>
+    );
+}
+
+/** 홈이 뜬 뒤 한가할 때, 홈에서 자주 가는 화면의 코드를 미리 받아 둔다 (눌렀을 때 기다리지 않게). 실패해도 누를 때 다시 받는다 */
+function preloadCommonPages() {
+    void import("./pages/WalkGuidePage").catch(() => undefined);
+    void import("./pages/AboutPage").catch(() => undefined);
+    void import("./pages/TermsPage").catch(() => undefined);
 }
 const WalkGuidePage = page(() => import("./pages/WalkGuidePage"), "WalkGuidePage");
 const LoginPage = page(() => import("./pages/LoginPage"), "LoginPage");
@@ -35,6 +84,7 @@ import { UserRole } from "./lib/enums";
 import { isOnboarded, markOnboarded } from "./lib/firstRun";
 import { ACCOUNTS } from "./lib/features";
 import { useKeyboardOpen } from "./lib/useKeyboardOpen";
+import { LoadingPlate, PageLoadingPlate } from "./components/LoadingPlate";
 
 /** 관리 화면 경로 → 화면. 모두 RequireAdmin 으로 감싼다 */
 const ADMIN_ROUTES = [
@@ -50,11 +100,7 @@ const ADMIN_ROUTES = [
 /** 화면을 처음 열 때 코드를 받는 동안 */
 function PageLoading() {
     const { t } = useTranslation();
-    return (
-        <Box sx={{ display: "grid", placeItems: "center", py: 8 }}>
-            <CircularProgress aria-label={t("common.loadingPage")} />
-        </Box>
-    );
+    return <PageLoadingPlate label={t("common.loadingPage")} />;
 }
 
 /**
@@ -116,6 +162,12 @@ export function App() {
     // 키보드가 올라오면 하단 탭을 숨긴다 (app.css .keyboard-open, 폰 폭에서만)
     const keyboardOpen = useKeyboardOpen();
     useRouteFocus(pathname);
+    const atHome = pathname === "/";
+    useEffect(() => {
+        if (!atHome) return;
+        const id = window.setTimeout(preloadCommonPages, 2500);
+        return () => window.clearTimeout(id);
+    }, [atHome]);
 
     // 전체 점검이면 다른 화면 대신 점검 화면 (OPS-05). 관리자는 점검을 끌 수 있어야 하므로 띠만 보고 그대로 쓴다.
     // 로그인 화면은 열어 둔다: 로그아웃된 관리자가 들어와 점검을 끌 수 있게 (서버도 점검 중 /api/auth 는 막지 않는다)
@@ -155,6 +207,7 @@ export function App() {
                 </Routes>
                 </Suspense>
             </Container>
+            <PagePending />
             {withNav && <BottomNav />}
         </Box>
     );
