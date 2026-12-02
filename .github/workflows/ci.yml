@@ -1,5 +1,5 @@
 # 웹 CI
-#   모든 push·PR: 타입 검사(tsc -b) + 빌드(vite build)
+#   모든 push·PR: 타입 검사(tsc -b) + 단위 테스트(vitest) + 빌드(vite build)
 #   main push: 배포용 dist 를 아티팩트로 (서울남산체 생성 포함) + 백엔드에 web-updated 알림 → 개발 서버 반영
 #              (토큰 BACK_DISPATCH_TOKEN 이 있을 때만. 이전 해시 에셋 7일 보존, OPS-04 — 백엔드 docs/OPERATIONS.md)
 name: ci
@@ -30,6 +30,8 @@ jobs:
       - run: npm ci
       - name: Type check
         run: npx tsc -b
+      - name: Unit tests
+        run: npm test
       - name: Build
         run: npx vite build
       # 브라우저로 새는 값 검사: VITE_ 목록(src/vite-env.d.ts), import.meta.env 객체째 사용, 번들 속 비밀 모양 문자열
