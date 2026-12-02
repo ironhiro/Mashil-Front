@@ -2,9 +2,7 @@ import { memo, useEffect, useState } from "react";
 import { InputAdornment, TextField } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import { useTranslation } from "react-i18next";
-
-/** 검색어로 칠 최소 글자 수 */
-const MIN_LENGTH = 2;
+import { searchTermOf } from "../lib/searchTerm";
 
 interface Props {
     /** 입력이 잠시 멈추거나 Enter 를 누르면 다듬은 검색어를 넘긴다. 짧거나 비면 "" */
@@ -18,10 +16,8 @@ interface Props {
 export const SearchField = memo(function SearchField({ onSearch }: Props) {
     const { t } = useTranslation();
     const [searchText, setSearchText] = useState("");
-    const termOf = (s: string) => (s.trim().length >= MIN_LENGTH ? s.trim() : "");
-
     useEffect(() => {
-        const id = window.setTimeout(() => onSearch(termOf(searchText)), 300);
+        const id = window.setTimeout(() => onSearch(searchTermOf(searchText)), 300);
         return () => window.clearTimeout(id);
     }, [searchText, onSearch]);
 
@@ -32,7 +28,7 @@ export const SearchField = memo(function SearchField({ onSearch }: Props) {
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             onKeyDown={(e) => {
-                if (e.key === "Enter") onSearch(termOf(searchText));
+                if (e.key === "Enter") onSearch(searchTermOf(searchText));
                 if (e.key === "Escape") setSearchText("");
             }}
             placeholder={t("search.placeholder")}
