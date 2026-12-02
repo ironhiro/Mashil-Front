@@ -122,7 +122,7 @@ export function HomePage() {
 
     const [radiusM, setRadiusM] = useState<SearchRadius>(homeMemory.radiusM);
     const [filter, setFilter] = useState<ToiletFilter>(homeMemory.filter);
-    // 이름·주소 검색 (MAP-06): 두 글자부터, 입력이 잠시 멈추면 찾는다. 검색 중에는 목록 자리에 결과가 나온다
+    // 이름·주소 검색 (MAP-06): 완성된 한 글자부터, 입력이 잠시 멈추면 찾는다 (lib/searchTerm.ts). 검색 중에는 목록 자리에 결과가 나온다
     // 입력 중인 글자는 SearchField 안에만 있고, 여기에는 정해진 검색어만 온다 (타자마다 지도·목록을 다시 그리지 않게)
     const [searchTerm, setSearchTerm] = useState("");
     // 결과는 SEARCH_PAGE(20)건씩 쪽으로 나눠 보여 준다. 좌우로 밀거나 쪽 단추로 넘긴다
