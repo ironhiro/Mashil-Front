@@ -772,6 +772,7 @@ export const zhHans: Messages = {
         colRows: "总行数",
         colInserted: "新增",
         colUpdated: "变更",
+        colMetadataOnly: "仅元数据变更",
         colUnchanged: "未变",
         colSkipped: "跳过",
         colMissing: "缺失",
@@ -791,6 +792,10 @@ export const zhHans: Messages = {
         removalsRejected: "未删除。已重置 {{n}} 处的缺失次数。",
         showReport: "查看新问题",
         noNewIssues: "没有新问题。",
+        showChanges: "查看变更内容",
+        changeKind: "变更类型",
+        changesEmpty: "没有变更记录。此功能上线前（2026-12-12 及之前）的运行只保留了数量。",
+        changesCapped: "仅显示前 {{n}} 条。",
 
         toiletTitle: "直接编辑卫生间",
         toiletIntro: "在这里修改的值优先于原始数据和用户反馈，重新导入后也会保留。恢复原始值后，会回退到下一优先级的值（反馈、原始数据）。",

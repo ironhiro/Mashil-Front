@@ -772,6 +772,7 @@ export const zhHant: Messages = {
         colRows: "總列數",
         colInserted: "新增",
         colUpdated: "變更",
+        colMetadataOnly: "僅中繼資料變更",
         colUnchanged: "相同",
         colSkipped: "略過",
         colMissing: "缺漏",
@@ -791,6 +792,10 @@ export const zhHant: Messages = {
         removalsRejected: "沒有刪除。已還原 {{n}} 處的缺漏次數。",
         showReport: "查看新問題",
         noNewIssues: "沒有新產生的問題。",
+        showChanges: "查看變更內容",
+        changeKind: "變更類型",
+        changesEmpty: "沒有變更紀錄。此功能上線前（2026-12-12 及之前）的執行只保留了數量。",
+        changesCapped: "僅顯示前 {{n}} 筆。",
 
         toiletTitle: "直接修改廁所",
         toiletIntro: "在這裡修改的值會優先於原始資料和回報使用，重新匯入後也會保留。還原為原始資料後，會回到下一順位的值（回報、原始資料）。",

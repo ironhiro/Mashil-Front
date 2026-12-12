@@ -772,6 +772,7 @@ export const en: Messages = {
         colRows: "Rows",
         colInserted: "New",
         colUpdated: "Changed",
+        colMetadataOnly: "Metadata only",
         colUnchanged: "Same",
         colSkipped: "Skipped",
         colMissing: "Missing",
@@ -791,6 +792,10 @@ export const en: Messages = {
         removalsRejected: "Nothing removed. Reset the miss count of {{n}} places.",
         showReport: "Show new issues",
         noNewIssues: "No new issues.",
+        showChanges: "Show changes",
+        changeKind: "Kind of change",
+        changesEmpty: "No changes recorded. Runs up to 2026-12-12, before this was added, only kept counts.",
+        changesCapped: "Showing the first {{n}} only.",
 
         toiletTitle: "Edit restroom",
         toiletIntro: "Values you set here win over the source data and user reports, and survive re-imports. Reverting falls back to the next value in line (report, then source).",

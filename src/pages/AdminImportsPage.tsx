@@ -13,7 +13,9 @@ import {
 } from "../adminApi";
 import type { AdminJob, ImportRun } from "../adminApi";
 import { AdminError, AdminPage, Loading, durationSeconds, labelOf } from "../components/AdminParts";
+import { ImportRunChanges } from "../components/ImportRunChanges";
 import { formatDateTime } from "../i18n";
+import { importChangeKinds } from "../lib/importChanges";
 
 const STATE_CLASS: Record<string, string> = {
     Succeeded: "state--live",
@@ -30,7 +32,7 @@ const STATE_CLASS: Record<string, string> = {
 /**
  * 임포트와 재정규화 (ADM-05, DATA-15·19·23).
  * 위: 세 가지 실행(파일 업로드, 지금 내려받기, 재정규화). 가운데: 이 서버에서 시킨 작업 (돌고 있으면 3초마다 갱신).
- * 아래: 실행 기록. 삭제 승인 대기 실행은 승인·거부, 행마다 새 이슈 리포트.
+ * 아래: 실행 기록. 삭제 승인 대기 실행은 승인·거부, 행마다 화장실별 변경 내역과 새 이슈 리포트.
  */
 export function AdminImportsPage() {
     const { t } = useTranslation();
@@ -169,6 +171,8 @@ export function AdminImportsPage() {
 function RunRow({ run, deciding, onDecide }: { run: ImportRun; deciding: boolean; onDecide: (approve: boolean) => void }) {
     const { t } = useTranslation();
     const [showReport, setShowReport] = useState(false);
+    const [showChanges, setShowChanges] = useState(false);
+    const hasChanges = importChangeKinds(run).length > 0;
     const took = durationSeconds(run.startedAt, run.finishedAt);
     const facts: [string, string][] = [
         [t("adminConsole.colStarted"), formatDateTime(run.startedAt)],
@@ -183,6 +187,7 @@ function RunRow({ run, deciding, onDecide }: { run: ImportRun; deciding: boolean
         [t("adminConsole.colRemoved"), t("adminConsole.removedOf", { removed: run.removedRows.toLocaleString(), candidates: run.removalCandidates.toLocaleString() })],
         [t("adminConsole.colNewIssues"), run.newIssues.toLocaleString()],
     ];
+    if (run.metadataOnlyRows > 0) facts.splice(5, 0, [t("adminConsole.colMetadataOnly"), run.metadataOnlyRows.toLocaleString()]);
     if (took !== null) facts.push([t("adminConsole.colDuration"), t("adminConsole.seconds", { n: took })]);
     if (run.message) facts.push([t("adminConsole.colMessage"), run.message]);
 
@@ -218,6 +223,12 @@ function RunRow({ run, deciding, onDecide }: { run: ImportRun; deciding: boolean
                         </Box>
                     </Stack>
                 )}
+                {hasChanges && (
+                    <Button size="small" variant="text" sx={{ mt: 1, minWidth: 0 }} aria-expanded={showChanges} onClick={() => setShowChanges((v) => !v)}>
+                        {showChanges ? t("adminConsole.hideToilets") : t("adminConsole.showChanges")}
+                    </Button>
+                )}
+                {showChanges && <ImportRunChanges run={run} />}
                 {run.newIssues > 0 && (
                     <Button size="small" variant="text" sx={{ mt: 1 }} onClick={() => setShowReport((v) => !v)}>
                         {showReport ? t("adminConsole.hideToilets") : t("adminConsole.showReport")}
