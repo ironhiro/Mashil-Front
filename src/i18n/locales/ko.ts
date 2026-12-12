@@ -781,6 +781,7 @@ export const ko = {
         colRows: "전체 행",
         colInserted: "신규",
         colUpdated: "변경",
+        colMetadataOnly: "메타만 변경",
         colUnchanged: "동일",
         colSkipped: "건너뜀",
         colMissing: "누락",
@@ -800,6 +801,10 @@ export const ko = {
         removalsRejected: "삭제하지 않았어요. {{n}}곳의 누락 횟수를 되돌렸어요.",
         showReport: "새 이슈 보기",
         noNewIssues: "새로 생긴 이슈가 없어요.",
+        showChanges: "변경 내역 보기",
+        changeKind: "변경 종류",
+        changesEmpty: "기록된 변경 내역이 없어요. 2026-12-12까지의 실행은 건수만 남아 있어요.",
+        changesCapped: "처음 {{n}}건까지만 보여요.",
 
         // ADM-04: 화장실 직접 수정
         toiletTitle: "화장실 직접 수정",

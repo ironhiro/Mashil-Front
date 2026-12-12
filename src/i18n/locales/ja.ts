@@ -772,6 +772,7 @@ export const ja: Messages = {
         colRows: "全行数",
         colInserted: "新規",
         colUpdated: "変更",
+        colMetadataOnly: "メタ情報のみ変更",
         colUnchanged: "同一",
         colSkipped: "スキップ",
         colMissing: "欠落",
@@ -791,6 +792,10 @@ export const ja: Messages = {
         removalsRejected: "削除しませんでした。{{n}}か所の欠落回数を元に戻しました。",
         showReport: "新しい課題を表示",
         noNewIssues: "新しく発生した課題はありません。",
+        showChanges: "変更内容を表示",
+        changeKind: "変更の種類",
+        changesEmpty: "記録された変更内容はありません。この機能の導入前（2026-12-12 以前）の実行は件数のみ残っています。",
+        changesCapped: "最初の {{n}} 件のみ表示しています。",
 
         toiletTitle: "トイレを直接編集",
         toiletIntro: "ここで修正した値は元データや報告より優先され、再インポートしても残ります。元データに戻すと、次の優先順位の値（報告、元データ）に戻ります。",

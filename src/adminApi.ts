@@ -217,6 +217,8 @@ export interface ImportRun {
     totalRows: number;
     insertedRows: number;
     updatedRows: number;
+    /** 데이터기준일자 같은 관리용 컬럼만 바뀐 행 (updatedRows 에 들지 않는다) */
+    metadataOnlyRows: number;
     unchangedRows: number;
     skippedRows: number;
     missingRows: number;
@@ -233,6 +235,19 @@ export interface ImportRun {
 export interface ImportRunReport {
     run: ImportRun;
     newIssuesByType: IssueTypeCount[];
+}
+
+export type ImportChangeKind = "Inserted" | "Updated" | "MetadataOnly" | "Missing" | "Restored" | "Removed";
+
+/** 실행이 화장실 1곳에 남긴 변화. `changes` 는 원본 컬럼 → 앞뒤 값 (Updated, MetadataOnly 일 때만 찬다). */
+export interface ImportRowChange {
+    id: number;
+    kind: ImportChangeKind;
+    sourceKey: string;
+    toiletId: number | null;
+    name: string | null;
+    changes: Record<string, { before: string | null; after: string | null }>;
+    createdAt: string;
 }
 
 export type AdminJobState = "Queued" | "Running" | "Succeeded" | "Failed" | "Busy";
@@ -272,6 +287,13 @@ export function fetchImportRuns(limit = 30): Promise<ImportRun[]> {
 
 export function fetchImportRunReport(id: number): Promise<ImportRunReport> {
     return adminFetch(`/api/admin/import-runs/${id}`);
+}
+
+/** 한 번에 받는 변경 내역 상한 (서버도 5,000건에서 자른다) */
+export const IMPORT_CHANGES_LIMIT = 5000;
+
+export function fetchImportRunChanges(id: number, kind: ImportChangeKind): Promise<ImportRowChange[]> {
+    return adminFetch(`/api/admin/import-runs/${id}/changes?kind=${kind}&limit=${IMPORT_CHANGES_LIMIT}`);
 }
 
 export function fetchAdminJobs(): Promise<AdminJob[]> {
