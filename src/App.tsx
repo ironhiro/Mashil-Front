@@ -3,6 +3,7 @@ import { Box, Container } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router-dom";
 import { BottomNav, showsBottomNav } from "./components/BottomNav";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { RequireAdmin } from "./components/RequireAdmin";
 // 찾기와 상세는 첫 화면과 가장 잦은 이동이라 바로 싣고, 나머지 화면은 처음 열 때 받는다 (첫 로딩 번들을 줄인다)
 import { HomePage } from "./pages/HomePage";
@@ -187,6 +188,7 @@ export function App() {
 
             {/* 홈은 넓은 화면에서 목록과 지도를 나란히 놓으므로 넓게, 나머지(글·양식)는 읽기 좋은 폭 */}
             <Container component="main" id="main" maxWidth={pathname === "/" ? "xl" : "md"} sx={{ py: 3, flex: 1 }}>
+                <ErrorBoundary resetKey={pathname}>
                 <Suspense fallback={<PageLoading />}>
                 <Routes>
                     <Route path="/" element={<FirstRunGate><HomePage /></FirstRunGate>} />
@@ -206,6 +208,7 @@ export function App() {
                     <Route path="*" element={<NotFoundPage />} />
                 </Routes>
                 </Suspense>
+                </ErrorBoundary>
             </Container>
             <PagePending />
             {withNav && <BottomNav />}

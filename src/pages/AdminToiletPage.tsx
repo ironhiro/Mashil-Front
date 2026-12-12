@@ -133,7 +133,7 @@ export function AdminToiletPage() {
                         {TEXT_FIELDS.map((f) => {
                             const src = view.source?.[f.prop];
                             return (
-                                <Box key={f.key} sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", gap: 1, alignItems: "start" }}>
+                                <Box key={f.key} sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gridAutoFlow: "column", gap: 1, alignItems: "start" }}>
                                     <TextField
                                         size="small"
                                         label={labelOf(t, "field", f.field)}
@@ -150,7 +150,7 @@ export function AdminToiletPage() {
                                 </Box>
                             );
                         })}
-                        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr)) auto", gap: 1, alignItems: "start" }}>
+                        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridAutoFlow: "column", gap: 1, alignItems: "start" }}>
                             <TextField size="small" label={t("adminConsole.latitude")} inputMode="decimal" value={draft.latitude} onChange={(e) => setDraft({ ...draft, latitude: e.target.value })} />
                             <TextField size="small" label={t("adminConsole.longitude")} inputMode="decimal" value={draft.longitude} onChange={(e) => setDraft({ ...draft, longitude: e.target.value })} />
                             {adminOverrideId("location") !== undefined && (

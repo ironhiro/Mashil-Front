@@ -5,17 +5,8 @@ import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router-dom";
 import { IMPORT_CHANGES_LIMIT, fetchImportRunChanges } from "../adminApi";
 import type { ImportChangeKind, ImportRowChange, ImportRun } from "../adminApi";
-import { importChangeKinds } from "../lib/importChanges";
+import { IMPORT_CHANGE_LABEL, importChangeKinds } from "../lib/importChanges";
 import { AdminError, Loading } from "./AdminParts";
-
-const KIND_LABEL = {
-    Inserted: "adminConsole.colInserted",
-    Updated: "adminConsole.colUpdated",
-    MetadataOnly: "adminConsole.colMetadataOnly",
-    Missing: "adminConsole.colMissing",
-    Restored: "adminConsole.colRestored",
-    Removed: "adminConsole.colRemoved",
-} as const satisfies Record<ImportChangeKind, string>;
 
 /** 한 번에 그리는 화장실 수. 누락이 수백 곳인 날도 있다 */
 const PAGE = 50;
@@ -32,7 +23,7 @@ export function ImportRunChanges({ run }: { run: ImportRun }) {
             <Box role="group" aria-label={t("adminConsole.changeKind")} sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
                 {kinds.map(({ kind, count }) => (
                     <ToggleButton key={kind} value={kind} selected={kind === current.kind} onChange={() => setPicked(kind)}>
-                        {t(KIND_LABEL[kind])} {count.toLocaleString()}
+                        {t(IMPORT_CHANGE_LABEL[kind])} {count.toLocaleString()}
                     </ToggleButton>
                 ))}
             </Box>

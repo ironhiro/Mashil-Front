@@ -1,4 +1,6 @@
 import { Fragment, useRef, useState } from "react";
+import ExpandLessIcon from "@mui/icons-material/ExpandLess";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { Alert, Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -15,7 +17,7 @@ import type { AdminJob, ImportRun } from "../adminApi";
 import { AdminError, AdminPage, Loading, durationSeconds, labelOf } from "../components/AdminParts";
 import { ImportRunChanges } from "../components/ImportRunChanges";
 import { formatDateTime } from "../i18n";
-import { importChangeKinds } from "../lib/importChanges";
+import { IMPORT_CHANGE_LABEL, importChangeKinds } from "../lib/importChanges";
 
 const STATE_CLASS: Record<string, string> = {
     Succeeded: "state--live",
@@ -32,7 +34,7 @@ const STATE_CLASS: Record<string, string> = {
 /**
  * 임포트와 재정규화 (ADM-05, DATA-15·19·23).
  * 위: 세 가지 실행(파일 업로드, 지금 내려받기, 재정규화). 가운데: 이 서버에서 시킨 작업 (돌고 있으면 3초마다 갱신).
- * 아래: 실행 기록. 삭제 승인 대기 실행은 승인·거부, 행마다 화장실별 변경 내역과 새 이슈 리포트.
+ * 아래: 실행 기록. 한 줄 요약으로 접혀 있고 누르면 펼친다. 삭제 승인 대기 실행은 승인·거부, 행마다 화장실별 변경 내역과 새 이슈 리포트.
  */
 export function AdminImportsPage() {
     const { t } = useTranslation();
@@ -170,9 +172,12 @@ export function AdminImportsPage() {
 
 function RunRow({ run, deciding, onDecide }: { run: ImportRun; deciding: boolean; onDecide: (approve: boolean) => void }) {
     const { t } = useTranslation();
+    // 관리자가 결정해야 하는 실행만 처음부터 펼쳐 둔다
+    const [open, setOpen] = useState(run.status === "PendingApproval");
     const [showReport, setShowReport] = useState(false);
     const [showChanges, setShowChanges] = useState(false);
-    const hasChanges = importChangeKinds(run).length > 0;
+    const kinds = importChangeKinds(run);
+    const detailsId = `import-run-${run.id}`;
     const took = durationSeconds(run.startedAt, run.finishedAt);
     const facts: [string, string][] = [
         [t("adminConsole.colStarted"), formatDateTime(run.startedAt)],
@@ -192,16 +197,28 @@ function RunRow({ run, deciding, onDecide }: { run: ImportRun; deciding: boolean
     if (run.message) facts.push([t("adminConsole.colMessage"), run.message]);
 
     return (
-        <article style={{ borderBottom: "var(--rule-bar) solid var(--color-ink)" }}>
-            <div className="activity-row" style={{ borderBottom: 0 }}>
+        <article>
+            <button type="button" className="activity-row" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen((v) => !v)}>
                 <span style={{ minWidth: 0 }}>
                     <span className="board-name">
                         #{run.id} {labelOf(t, "trigger", run.trigger)}
                     </span>
+                    <span className="board-meta">
+                        <span>{formatDateTime(run.startedAt)}</span>
+                        {kinds.map(({ kind, count }) => (
+                            <span key={kind}>
+                                {t(IMPORT_CHANGE_LABEL[kind])} {count.toLocaleString()}
+                            </span>
+                        ))}
+                        {run.message && <span style={{ overflowWrap: "anywhere" }}>{run.message}</span>}
+                    </span>
                 </span>
-                <span className={`board-state state ${STATE_CLASS[run.status] ?? "state--unknown"}`}>{labelOf(t, "runStatus", run.status)}</span>
-            </div>
-            <Box sx={{ px: 2, pb: 1.5 }}>
+                <span style={{ display: "flex", alignItems: "center", gap: "var(--space-2xs)" }}>
+                    <span className={`board-state state ${STATE_CLASS[run.status] ?? "state--unknown"}`}>{labelOf(t, "runStatus", run.status)}</span>
+                    {open ? <ExpandLessIcon aria-hidden /> : <ExpandMoreIcon aria-hidden />}
+                </span>
+            </button>
+            {open && <Box id={detailsId} sx={{ px: 2, pb: 1.5, borderBottom: "var(--rule-bar) solid var(--color-ink)" }}>
                 <dl className="facts">
                     {facts.map(([k, v]) => (
                         <Fragment key={k}>
@@ -223,7 +240,7 @@ function RunRow({ run, deciding, onDecide }: { run: ImportRun; deciding: boolean
                         </Box>
                     </Stack>
                 )}
-                {hasChanges && (
+                {kinds.length > 0 && (
                     <Button size="small" variant="text" sx={{ mt: 1, minWidth: 0 }} aria-expanded={showChanges} onClick={() => setShowChanges((v) => !v)}>
                         {showChanges ? t("adminConsole.hideToilets") : t("adminConsole.showChanges")}
                     </Button>
@@ -235,7 +252,7 @@ function RunRow({ run, deciding, onDecide }: { run: ImportRun; deciding: boolean
                     </Button>
                 )}
                 {showReport && <RunReport runId={run.id} />}
-            </Box>
+            </Box>}
         </article>
     );
 }

@@ -16,3 +16,13 @@ export function importChangeKinds(run: ImportRun): { kind: ImportChangeKind; cou
     ];
     return all.filter((k) => k.count > 0);
 }
+
+/** 변경 종류 → 화면 문구 키 */
+export const IMPORT_CHANGE_LABEL = {
+    Inserted: "adminConsole.colInserted",
+    Updated: "adminConsole.colUpdated",
+    MetadataOnly: "adminConsole.colMetadataOnly",
+    Missing: "adminConsole.colMissing",
+    Restored: "adminConsole.colRestored",
+    Removed: "adminConsole.colRemoved",
+} as const satisfies Record<ImportChangeKind, string>;

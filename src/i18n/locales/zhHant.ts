@@ -85,6 +85,10 @@ export const zhHant: Messages = {
         backHome: "回首頁",
         retry: "再試一次",
     },
+    crash: {
+        title: "無法開啟此畫面",
+        body: "可能是連線中斷，或應用程式剛更新。請再試一次。",
+    },
     notFound: {
         title: "找不到頁面",
         body: "網址可能已變更，或這個頁面不存在。",
