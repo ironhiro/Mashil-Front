@@ -85,6 +85,10 @@ export const zhHans: Messages = {
         backHome: "返回首页",
         retry: "重试",
     },
+    crash: {
+        title: "无法打开此页面",
+        body: "可能是网络已断开，或应用刚刚更新。请重试。",
+    },
     notFound: {
         title: "找不到该页面",
         body: "地址可能已更改，或该页面不存在。",

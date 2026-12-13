@@ -85,6 +85,10 @@ export const en: Messages = {
         backHome: "Back to home",
         retry: "Try again",
     },
+    crash: {
+        title: "This screen didn't open",
+        body: "The connection may have dropped, or the app was just updated. Please try again.",
+    },
     notFound: {
         title: "Page not found",
         body: "The address may have changed, or this page doesn't exist.",

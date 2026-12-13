@@ -17,6 +17,7 @@ import { theme } from "./theme";
 import { App } from "./App";
 import { BROWSER_BLOCKED, BROWSER_TERMS } from "./lib/browserGate";
 import { PublicTermsScreen } from "./components/PublicTermsScreen";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { GetAppScreen } from "./components/GetAppScreen";
 import { sentryEnvironment } from "./lib/sentryEnv";
 import { installBackHandler } from "./lib/backHandler";
@@ -98,13 +99,16 @@ if (BROWSER_BLOCKED) {
     <StrictMode>
         <ThemeProvider theme={theme}>
             <CssBaseline />
-            <QueryClientProvider client={queryClient}>
-                <BrowserRouter>
-                    <AuthProvider>
-                        <App />
-                    </AuthProvider>
-                </BrowserRouter>
-            </QueryClientProvider>
+            {/* 화면 안의 오류는 App 이 받는다 (하단 탭이 남게). 여기는 그 바깥에서 난 오류용 */}
+            <ErrorBoundary>
+                <QueryClientProvider client={queryClient}>
+                    <BrowserRouter>
+                        <AuthProvider>
+                            <App />
+                        </AuthProvider>
+                    </BrowserRouter>
+                </QueryClientProvider>
+            </ErrorBoundary>
         </ThemeProvider>
     </StrictMode>,
 );

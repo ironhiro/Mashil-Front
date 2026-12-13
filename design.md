@@ -44,3 +44,4 @@ Project roles on top of the theme:
 
 ## Type (2026-11-15)
 The monospace pair (Chivo Mono + Nanum Gothic Coding) was replaced by a real signage pair: Overpass (Highway Gothic lineage) for Latin and figures, Seoul Namsan (Seoul City's public typeface, self-hosted woff2 subset in `public/fonts`) for Hangul. One stack, so figures come from Overpass. Display tracking -0.02em.
+Korean text breaks only at spaces (`word-break: keep-all`, 2026-12-13); Japanese and Chinese keep the default because they have no spaces.

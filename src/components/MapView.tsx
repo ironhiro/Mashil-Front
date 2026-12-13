@@ -403,7 +403,8 @@ export function MapView({
                         sx={{
                             position: "absolute",
                             left: "50%",
-                            bottom: 16,
+                            // 왼쪽 아래 카카오 로고와 축척(아래에서 약 21px 까지)을 가리지 않게 그 위로
+                            bottom: 28,
                             transform: "translateX(-50%)",
                             zIndex: 2,
                             bgcolor: "var(--color-paper-3)",
